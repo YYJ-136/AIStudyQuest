@@ -1,0 +1,35 @@
+[
+  {
+    "title": "SQLite 中对多行数据进行升序排序，应该使用哪条子句？",
+    "optionA": "GROUP BY",
+    "optionB": "ORDER BY 列名 ASC",
+    "optionC": "HAVING",
+    "optionD": "WHERE",
+    "correctAnswer": "B",
+    "explanation": "ORDER BY 指定排序规则，ASC 表示升序。",
+    "knowledgePoint": "SQLite",
+    "difficulty": 1
+  },
+  {
+    "title": "C# 中，哪个关键字用于声明接口？",
+    "optionA": "class",
+    "optionB": "struct",
+    "optionC": "interface",
+    "optionD": "record",
+    "correctAnswer": "C",
+    "explanation": "接口使用 interface 声明，用来描述实现类型需要遵守的契约。",
+    "knowledgePoint": "面向对象",
+    "difficulty": 2
+  },
+  {
+    "title": "哪个方法可以立即把 LINQ 查询结果转换成数组？",
+    "optionA": "Any()",
+    "optionB": "Where()",
+    "optionC": "Take()",
+    "optionD": "ToArray()",
+    "correctAnswer": "D",
+    "explanation": "ToArray 会枚举序列并生成包含当前结果的数组。",
+    "knowledgePoint": "集合与 LINQ",
+    "difficulty": 2
+  }
+]

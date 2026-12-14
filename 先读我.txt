@@ -1,0 +1,16 @@
+AI 学习闯关与个性化错题分析系统
+C# · .NET 10 WinForms · SQLite
+
+请先完整解压，再打开 release 文件夹。
+
+日常使用    双击 AIStudyQuest.exe，自动建立 study.db。
+课堂答辩    双击 答辩演示.cmd，使用独立的 demo.db，含 7 天模拟记录。
+图文讲解    用浏览器打开 docs 文件夹里的 使用与答辩.html。
+查看源码    打开 AIStudyQuest.sln，启动项目选 AIStudyQuest。
+离线编译    已安装 .NET 10 SDK 时，双击 离线编译.cmd。
+
+没有 API Key 时，题库、讲义、笔记、答题、复习和报告均可使用。
+可通过 AI 出题页中的“离线样例”演示候选题的人工审核。
+如需真实生成，请在“接口设置”里配置服务地址、模型和密钥。
+
+README.md 中有完整使用说明、备份恢复和发布方法。

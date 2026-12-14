@@ -1,0 +1,13 @@
+**/obj/
+**/bin/
+.vs/
+*.user
+*.db*
+*.log
+*.local.json
+*.zip
+.nuget/
+release/*.exe
+artifacts/
+backups/
+.env

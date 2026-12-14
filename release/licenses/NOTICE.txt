@@ -1,0 +1,14 @@
+AI Study Quest
+Bundled components
+
+.NET Runtime and Windows Desktop Runtime 10.0.12
+Microsoft.Data.Sqlite and Microsoft.Data.Sqlite.Core 10.0.12
+Copyright Microsoft Corporation and contributors
+See dotnet-LICENSE.txt, desktop-LICENSE.txt and dotnet-THIRD-PARTY-NOTICES.txt.
+
+SQLitePCLRaw.bundle_e_sqlite3, SQLitePCLRaw.core, SQLitePCLRaw.provider.e_sqlite3 and SQLitePCLRaw.lib.e_sqlite3 2.1.12
+Copyright 2014-2024 SourceGear, LLC
+See Apache-2.0.txt.
+
+SQLite native database engine
+Public domain.

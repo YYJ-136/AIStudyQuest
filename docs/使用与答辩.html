@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Study Quest · 使用与答辩图解</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7fa;color:#1f2937;font:16px/1.7 "Microsoft YaHei UI",sans-serif}
+header{background:#1a2330;color:white;padding:32px max(4vw,calc((100vw - 1300px)/2))}
+header strong{letter-spacing:2px;color:#ffc393;font-size:14px}h1{font-size:clamp(21px,2.5vw,32px);margin:7px 0 0}
+header p{color:#d2deea;margin:7px 0 0;font-size:14px}
+main{max-width:1360px;margin:auto;padding:24px 3vw}nav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px}
+button,a{font:inherit;font-size:14px;border-radius:8px;cursor:pointer}
+button{color:#253344;padding:8px 15px;background:white;border:1px solid #dfe5ec}
+button:hover{background:#fcf0e7}button[aria-current=true]{color:white;background:#a94f25;border-color:#a94f25}
+section{display:grid;grid-template-columns:minmax(0,1fr) minmax(275px,28%);gap:25px;align-items:start;margin-bottom:20px}
+section[hidden]{display:none}figure{margin:0;background:white;border-radius:12px;overflow:hidden;border:1px solid #dfe5ec}
+img{display:block;margin:auto;width:100%;height:auto;max-height:70vh;object-fit:contain}
+figcaption{padding:10px 15px;color:#5d6b7d;font-size:13px;border-top:1px solid #e6ebf0}
+aside{background:white;border-radius:12px;padding:22px}h2{margin:0 0 12px;font-size:21px}h3{color:#2e7d6b;font-size:15px;margin:18px 0 4px}
+p{margin:5px 0 10px}aside b{color:#a34a25;font-size:14px}aside p{font-size:15px}a{color:#275e58;word-break:break-all}
+footer{display:flex;justify-content:space-between;align-items:center;color:#697589;font-size:14px}article{margin:24px 0;background:white;border-radius:12px;padding:25px}
+details{padding:.8em;border-top:1px solid #e4e9ed}summary{cursor:pointer;font-weight:600}details p{margin:10px 0 0;color:#44566b}
+@media(max-width:920px){section{display:block}aside{margin-top:12px}main{padding:18px}nav{gap:5px}button{padding:6px 10px}}
+@media print{nav,footer{display:none}header{color:black;background:white;padding:0}header p{color:#444}section,section[hidden]{display:block;break-after:page}img{max-height:48vh}aside{padding:10px}article{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header><strong>AI STUDY QUEST  /  课程设计</strong><h1>AI 学习闯关与个性化错题分析系统</h1><p>C# · .NET 10 · WinForms · SQLite　　使用说明与现场答辩图解</p></header>
+<main>
+<nav aria-label="功能选择"><button data-page="0" aria-current="true">学习首页</button><button data-page="1" aria-current="false">题库管理</button><button data-page="2" aria-current="false">知识点学习</button><button data-page="3" aria-current="false">闯关设置</button><button data-page="4" aria-current="false">限时答题</button><button data-page="5" aria-current="false">交卷结算</button><button data-page="6" aria-current="false">我的错题</button><button data-page="7" aria-current="false">学习报告</button><button data-page="8" aria-current="false">AI 出题</button></nav>
+<section ><figure><a href="images/home.png" target="_blank"><img src="images/home.png" alt="学习首页实际窗口"></a><figcaption>学习首页 · 独立测试场景截图，点击可查看原图</figcaption></figure><aside><b>01 / 09</b><h2>打开演示档案</h2><h3>现场操作</h3><p>运行 release 下的“答辩演示.cmd”。首次打开会生成 7 天的练习轨迹，正式学习档案保持独立。</p><h3>讲解要点</h3><p>首页的 70 次指作答次数。同一题可以反复做，报告中的覆盖数最多为 30。连续天数按完成交卷的自然日计算。</p><h3>对应源码</h3><a href="../AIStudyQuest/Forms/DashboardForm.cs">Forms/DashboardForm.cs</a><br><a href="../AIStudyQuest/Services/StatisticsService.cs">Services/StatisticsService.cs</a></aside></section>
+<section hidden><figure><a href="images/bank.png" target="_blank"><img src="images/bank.png" alt="题库管理实际窗口"></a><figcaption>题库管理 · 独立测试场景截图，点击可查看原图</figcaption></figure><aside><b>02 / 09</b><h2>定位一道题</h2><h3>现场操作</h3><p>按知识点选择 SQLite，将难度设为困难。双击题目可进入编辑。重置后用关键词再次查找。</p><h3>讲解要点</h3><p>维护题目时统一校验题干、选项和答案。已有历史的题目禁止删除，编辑时保留原作答快照。</p><h3>对应源码</h3><a href="../AIStudyQuest/Forms/QuestionManageForm.cs">Forms/QuestionManageForm.cs</a><br><a href="../AIStudyQuest/Data/QuestionStore.cs">Data/QuestionStore.cs</a></aside></section>
+<section hidden><figure><a href="images/notes.png" target="_blank"><img src="images/notes.png" alt="知识点学习实际窗口"></a><figcaption>知识点学习 · 独立测试场景截图，点击可查看原图</figcaption></figure><aside><b>03 / 09</b><h2>从讲义到专项练习</h2><h3>现场操作</h3><p>在题库里打开“知识点学习”，选“面向对象”，记录一条多态笔记。可以直接开始专项练习，或带到出题页再确认是否发送。</p><h3>讲解要点</h3><p>五个初始知识点都有讲义。用户笔记和档案一起保存，恢复数据库时笔记也会恢复。</p><h3>对应源码</h3><a href="../AIStudyQuest/Forms/NotebookDialog.cs">Forms/NotebookDialog.cs</a><br><a href="../AIStudyQuest/Services/NotebookService.cs">Services/NotebookService.cs</a></aside></section>
+<section hidden><figure><a href="images/setup.png" target="_blank"><img src="images/setup.png" alt="闯关设置实际窗口"></a><figcaption>闯关设置 · 独立测试场景截图，点击可查看原图</figcaption></figure><aside><b>04 / 09</b><h2>安排一次小测</h2><h3>现场操作</h3><p>将题数设为 3，每题设为 10 秒，选择混合难度。再展示同一知识点题量不足时的补题提示。</p><h3>讲解要点</h3><p>普通模式先满足知识点和难度，再按顺序放宽限制。错题重练按优先级取题，避免随机打乱复习计划。</p><h3>对应源码</h3><a href="../AIStudyQuest/Forms/QuizSetupForm.cs">Forms/QuizSetupForm.cs</a><br><a href="../AIStudyQuest/Services/QuizService.cs">Services/QuizService.cs</a></aside></section>
+<section hidden><figure><a href="images/quiz.png" target="_blank"><img src="images/quiz.png" alt="限时答题实际窗口"></a><figcaption>限时答题 · 独立测试场景截图，点击可查看原图</figcaption></figure><aside><b>05 / 09</b><h2>观察答题状态</h2><h3>现场操作</h3><p>选中第一题的答案后切到下一题，再返回检查。留一题不答，观察超时换题。末题倒计时结束时自动交卷。</p><h3>讲解要点</h3><p>计时器负责刷新界面。每题有自己的累计用时，切回后用单调时钟重新计算剩余时间，退出未提交的试卷不会写库。</p><h3>对应源码</h3><a href="../AIStudyQuest/Forms/QuizForm.cs">Forms/QuizForm.cs</a><br><a href="../AIStudyQuest/Services/QuizService.cs">Services/QuizService.cs</a></aside></section>
+<section hidden><figure><a href="images/result.png" target="_blank"><img src="images/result.png" alt="交卷结算实际窗口"></a><figcaption>交卷结算 · 独立测试场景截图，点击可查看原图</figcaption></figure><aside><b>06 / 09</b><h2>解释本场得分</h2><h3>现场操作</h3><p>选中一行，核对选项、正确答案、解析和耗时。图中单独构造了答对一题、答错一题、留空一题的场景。</p><h3>讲解要点</h3><p>得分为 33 分。经验值为 10 + 2 + 0 + 20，合计 32 XP。每满 100 XP 升一级。交卷事务同时处理记录、错题、档案和成就。</p><h3>对应源码</h3><a href="../AIStudyQuest/Forms/QuizResultForm.cs">Forms/QuizResultForm.cs</a><br><a href="../AIStudyQuest/Data/LearningStore.cs">Data/LearningStore.cs</a></aside></section>
+<section hidden><figure><a href="images/wrong.png" target="_blank"><img src="images/wrong.png" alt="我的错题实际窗口"></a><figcaption>我的错题 · 独立测试场景截图，点击可查看原图</figcaption></figure><aside><b>07 / 09</b><h2>说明复习顺序</h2><h3>现场操作</h3><p>查看优先级明细，选择“重练选中题”。答对并核对解析后回到错题本，手动标记掌握。在已掌握列表可以移回。</p><h3>讲解要点</h3><p>优先级 P = 3W + 2R + M。若错误 2 次、最近仍错、刚复习过，P 为 8。再错会取消掌握状态，历史错误次数保留。</p><h3>对应源码</h3><a href="../AIStudyQuest/Services/WrongQuestionService.cs">Services/WrongQuestionService.cs</a><br><a href="../AIStudyQuest/Forms/WrongQuestionForm.cs">Forms/WrongQuestionForm.cs</a></aside></section>
+<section hidden><figure><a href="images/report.png" target="_blank"><img src="images/report.png" alt="学习报告实际窗口"></a><figcaption>学习报告 · 独立测试场景截图，点击可查看原图</figcaption></figure><aside><b>08 / 09</b><h2>说明下一步学什么</h2><h3>现场操作</h3><p>打开学习目标，修改水平、优先知识点和每天可用时间。观察推荐变化，双击知识点进行专项训练。点击答题历史可核对当时题面。</p><h3>讲解要点</h3><p>同一题练习五次会增加五次作答，只增加一道覆盖题。推荐结合错误率、未覆盖比例和待复习数量。四项成就都保留首次解锁时间。</p><h3>对应源码</h3><a href="../AIStudyQuest/Services/StatisticsService.cs">Services/StatisticsService.cs</a><br><a href="../AIStudyQuest/Services/AchievementService.cs">Services/AchievementService.cs</a></aside></section>
+<section hidden><figure><a href="images/ai.png" target="_blank"><img src="images/ai.png" alt="AI 出题实际窗口"></a><figcaption>AI 出题 · 独立测试场景截图，点击可查看原图</figcaption></figure><aside><b>09 / 09</b><h2>演示人工审核</h2><h3>现场操作</h3><p>在“接口设置”中配置兼容服务，或直接点击离线样例。检查预览，双击修改，勾选后确认入库。未配置服务时用本地样例说明审核过程。</p><h3>讲解要点</h3><p>题目生成与判分分离。模型负责生成候选题，程序校验字段，人审核事实和答案。网络失败时仍可手动出题或导入 JSON。图中为本地样例。</p><h3>对应源码</h3><a href="../AIStudyQuest/Services/AiQuestionService.cs">Services/AiQuestionService.cs</a><br><a href="../AIStudyQuest/Services/QuestionJson.cs">Services/QuestionJson.cs</a></aside></section>
+<footer><button id="before">← 上一步</button><span id="progress">可用键盘左右方向键切换</span><button id="after">下一步 →</button></footer>
+<article><h2>答辩常见问题</h2>
+<details><summary>为什么选择 SQLite？</summary><p>课程项目在单机上运行。SQLite 无需数据库服务器，支持外键、索引与事务，可以把题库、记录、错题和成长档案放在一个便于备份的文件中。</p></details>
+<details><summary>连续点击交卷，怎样避免多发 XP？</summary><p>页面在提交时锁定按钮，每场有唯一场次号。服务在事务中检查场次，表还限制同一场中的题号不可重复。任一步写入失败都会回滚。</p></details>
+<details><summary>模型生成了错误答案怎么办？</summary><p>格式校验能拒绝非法答案，不能证明知识内容正确。预览页要求人工核对、可修改和选择入库。之后的评分始终使用已确认的本地标准答案。</p></details>
+<details><summary>个性化体现在哪里？</summary><p>错题队列按个人错误与复习历史计算。学习建议还会结合用户目标、水平和时间，分别调整知识点顺序、难度及题量。整个推荐过程离线可复现。</p></details>
+<details><summary>演示电脑没有网络怎么办？</summary><p>解压后运行 release 目录下的答辩演示.cmd。可用离线样例演示候选审核流程，并说明联网生成另需配置服务和密钥。</p></details>
+</article></main>
+<script>
+const pages=[...document.querySelectorAll('section')],items=[...document.querySelectorAll('nav button')];
+let current=0;
+function show(i){
+ current=(i+pages.length)%pages.length;
+ pages.forEach((page,n)=>{page.hidden=n!==current;items[n].setAttribute('aria-current',String(n===current))});
+ document.getElementById('progress').textContent=(current+1)+' / 9　可用左右键切换';
+}
+items.forEach((b,i)=>b.onclick=()=>show(i));
+document.getElementById('before').onclick=()=>show(current-1);
+document.getElementById('after').onclick=()=>show(current+1);
+document.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')show(current-1);if(e.key==='ArrowRight')show(current+1)});
+</script>
+</body></html>
