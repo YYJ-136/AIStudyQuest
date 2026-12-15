@@ -4,7 +4,7 @@ public sealed class QuizService(Database db)
 {
     public QuizPaper BuildPaper(QuizOptions o)
     {
-        if (o.Count is < 1 or > 100 || o.Seconds is < 10 or > 30 || o.Difficulty is < 1 or > 3)
+        if (o.Count is < 1 or > 100 || !QuizOptions.ValidTime(o.Seconds) || o.Difficulty is < 1 or > 3)
             throw new ArgumentException("请检查题量、难度和时限。");
         var rows = db.Read(s => s.Draw(o));
         if (rows.Count == 0) return new(rows, "题库为空，请先添加题目或使用 AI 出题。");
@@ -20,7 +20,7 @@ public sealed class QuizService(Database db)
 
     public static QuizRecord Grade(Answer a)
     {
-        if (a.Choice is not ("" or "A" or "B" or "C" or "D") || a.Seconds is < 0 or > 30)
+        if (a.Choice is not ("" or "A" or "B" or "C" or "D") || a.Seconds is < 0 or > QuizOptions.MaxSeconds)
             throw new ArgumentException("答案或计时数据异常。");
         bool right = a.Choice == a.Question.CorrectAnswer;
         int xp = right ? AchievementService.CorrectXP : a.Choice.Length == 0 ? 0 : AchievementService.WrongXP;
@@ -67,7 +67,7 @@ public sealed class QuizSession
 
     public QuizSession(IReadOnlyList<Question> questions, int seconds, Func<long>? time = null)
     {
-        if (questions.Count == 0 || seconds is < 10 or > 30) throw new ArgumentException("试卷或计时参数无效。");
+        if (questions.Count == 0 || !QuizOptions.ValidTime(seconds)) throw new ArgumentException("试卷或计时参数无效。");
         Questions = questions;
         Seconds = seconds;
         choices = Enumerable.Repeat("", questions.Count).ToArray();

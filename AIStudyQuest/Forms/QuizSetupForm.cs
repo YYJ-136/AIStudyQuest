@@ -20,11 +20,22 @@ internal sealed class QuizSetupForm : StudyPage
             topic.SelectedIndex = difficulty.SelectedIndex = 0; topic.Enabled = difficulty.Enabled = false;
         }
         LabelAt(body, "题目数量", 26, 328, 178, 28, 15, true);
-        LabelAt(body, "每题时限（秒）", 282, 328, 200, 28, 15, true);
+        LabelAt(body, $"每题时限（{QuizOptions.MinSeconds}～{QuizOptions.MaxSeconds} 秒）", 282, 328, 228, 28, 15, true);
         int max = retry ? Math.Min(100, review!.Count) : 100;
         var count = Number(body, 28, 364, 206, 1, max, Math.Min(o.Count, max));
-        var time = Number(body, 284, 364, 210, 10, 30, o.Seconds);
-        LabelAt(body, retry ? "按队列顺序取前 N 题。" : "题量不足时，依次放宽难度和知识点，并在开始前提示。", 26, 414, 500, 42, 14, false, Muted);
+        var time = Number(body, 284, 364, 234, QuizOptions.MinSeconds, QuizOptions.MaxSeconds, o.Seconds);
+        time.AccessibleName = "每题时限（秒）";
+        LabelAt(body, "快捷时限", 26, 405, 88, 34, 14, true, Muted);
+        int[] presets = [30, 60, 120, QuizOptions.MaxSeconds];
+        for (int i = 0; i < presets.Length; i++)
+        {
+            int seconds = presets[i];
+            string label = seconds < 60 ? $"{seconds} 秒" : $"{seconds / 60} 分钟";
+            var button = Btn(body, label, 123 + i * 101, 405, 92, 34, () => time.Value = seconds);
+            button.SetSelected(time.Value == seconds, false);
+            time.ValueChanged += (_, _) => button.SetSelected(time.Value == seconds);
+        }
+        LabelAt(body, retry ? "按队列顺序取前 N 题。" : "题量不足时，依次放宽难度和知识点，并在开始前提示。", 26, 444, 500, 36, 14, false, Muted);
         Btn(body, retry ? "开始错题重练" : "开始闯关", 28, 489, 490, 49, () =>
         {
             var options = new QuizOptions(topic.SelectedIndex > 0 ? topic.Text : null, difficulty.SelectedIndex > 0 ? difficulty.SelectedIndex : null,

@@ -99,8 +99,9 @@ internal sealed class QuizForm : StudyPage
     }
     private void ShowClock()
     {
-        clock.Text = Session.Expired ? "已超时" : $"剩余  {Session.Remaining:00}  秒";
-        clock.ForeColor = Session.Remaining <= 10 ? Red : Green;
+        int left = Session.Remaining;
+        clock.Text = Session.Expired ? "已超时" : $"剩余  {left / 60:00}:{left % 60:00}";
+        clock.ForeColor = left <= 10 ? Red : Green;
     }
     private void UpdateTime()
     {

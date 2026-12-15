@@ -20,7 +20,11 @@ public sealed record Achievement(string Name, string Description, bool IsUnlocke
 public sealed record WrongQuestion(int Id, Question Question, int WrongCount, DateTime LastWrongAt,
     DateTime? LastReviewedAt, bool Mastered, bool LastAttemptWrong, DateTime LastAttemptAt, string LastWrongAnswer);
 public sealed record ReviewItem(WrongQuestion Wrong, int Priority, bool Overdue);
-public sealed record QuizOptions(string? KnowledgePoint = null, int? Difficulty = null, int Count = 10, int Seconds = 30);
+public sealed record QuizOptions(string? KnowledgePoint = null, int? Difficulty = null, int Count = 10, int Seconds = 30)
+{
+    public const int MinSeconds = 10, MaxSeconds = 300;
+    public static bool ValidTime(int seconds) => seconds is >= MinSeconds and <= MaxSeconds;
+}
 public sealed record QuizPaper(List<Question> Questions, string Notice = "");
 public sealed record Answer(Question Question, string Choice, int Seconds);
 public sealed record QuizRecord(Answer Answer, bool IsCorrect, int XP);

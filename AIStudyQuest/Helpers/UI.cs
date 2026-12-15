@@ -255,40 +255,158 @@ internal class Surface : Panel
     }
 }
 
+// 每次从当前画面开始过渡。按经过时间计算进度，主线程繁忙时不会堆积动画。
+internal sealed class Transition : IDisposable
+{
+    private readonly System.Windows.Forms.Timer timer = new() { Interval = 15 };
+    private Action<float>? draw;
+    private long start;
+    private int duration;
+
+    public Transition() => timer.Tick += (_, _) =>
+    {
+        float t = Math.Clamp((Environment.TickCount64 - start) / (float)duration, 0, 1);
+        if (t >= 1) { Finish(); return; }
+        draw?.Invoke(1 - (1 - t) * (1 - t) * (1 - t));
+    };
+
+    public void Run(int milliseconds, Action<float> frame)
+    {
+        timer.Stop();
+        draw = frame;
+        if (milliseconds <= 0 || !SystemInformation.IsMenuAnimationEnabled || SystemInformation.HighContrast)
+        {
+            Finish();
+            return;
+        }
+        start = Environment.TickCount64;
+        duration = milliseconds;
+        frame(0);
+        timer.Start();
+    }
+    private void Finish()
+    {
+        timer.Stop();
+        var last = draw;
+        draw = null;
+        last?.Invoke(1);
+    }
+    public void Dispose() { timer.Dispose(); draw = null; }
+}
+
 internal sealed class ActionButton : Button
 {
-    private bool hover;
+    private readonly Transition transition = new();
+    private bool hover, pressed;
+    private float warmth, selection;
     internal bool Primary;
     internal bool Nav;
-    internal bool Active;
+    internal bool Active { get; private set; }
     internal string Glyph = "";
     internal Color? Tint;
+
     public ActionButton()
     {
-        SetStyle(ControlStyles.UserPaint | ControlStyles.DoubleBuffer | ControlStyles.SupportsTransparentBackColor, true);
-        FlatStyle = FlatStyle.Flat; FlatAppearance.BorderSize = 0; BackColor = Color.Transparent;
+        FlatStyle = FlatStyle.Flat;
+        FlatAppearance.BorderSize = 0;
+        SetStyle(ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer |
+            ControlStyles.AllPaintingInWmPaint | ControlStyles.Opaque, true);
     }
-    protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
-    protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
+    internal void SetSelected(bool value, bool animate = true)
+    {
+        if (Active == value) return;
+        Active = value;
+        Animate(animate ? 180 : 0);
+    }
+    private void Animate(int milliseconds = 130)
+    {
+        if (IsDisposed || Disposing) return;
+        float from = warmth, selected = selection;
+        float target = hover && Enabled ? 1 : 0, active = Active ? 1 : 0;
+        transition.Run(IsHandleCreated && Visible ? milliseconds : 0, t =>
+        {
+            warmth = from + (target - from) * t;
+            selection = selected + (active - selected) * t;
+            Invalidate();
+        });
+    }
+    protected override void OnMouseEnter(EventArgs e) { hover = true; Animate(); base.OnMouseEnter(e); }
+    protected override void OnMouseLeave(EventArgs e) { hover = false; Animate(); base.OnMouseLeave(e); }
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        if (e.Button == MouseButtons.Left) { pressed = true; Invalidate(); }
+        base.OnMouseDown(e);
+    }
+    protected override void OnMouseCaptureChanged(EventArgs e)
+    {
+        pressed = false; Invalidate();
+        base.OnMouseCaptureChanged(e);
+    }
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        pressed = false; Invalidate();
+        base.OnMouseUp(e);
+    }
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) transition.Dispose();
+        base.Dispose(disposing);
+    }
+
+    private static Color Mix(Color a, Color b, float t) => Color.FromArgb(
+        (int)Math.Round(a.R + (b.R - a.R) * t), (int)Math.Round(a.G + (b.G - a.G) * t),
+        (int)Math.Round(a.B + (b.B - a.B) * t));
+
     protected override void OnPaint(PaintEventArgs e)
     {
+        if (Width < 8 || Height < 8) return;
         var g = e.Graphics;
+        // 圆角外也要绘制父容器底色，防止透明按钮留下黑边。
+        g.Clear(Parent is Surface card ? card.Fill : Parent?.BackColor ?? White);
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        Color fill = Nav ? (Active ? Hex("39404A") : hover ? Hex("293442") : Navy) :
-            !Enabled ? Hex("EEF1F4") : Primary ? (hover ? Hex("B76539") : Hex("C16A39")) : (hover ? Peach : White);
-        Color fg = Nav ? (Active ? Hex("FFB888") : Hex("D8DFE9")) : !Enabled ? Hex("98A1AE") : Tint ?? (Primary ? White : Ink);
-        using var path = Round(new Rectangle(1, 1, Width - 3, Height - 3), S(8));
-        using var brush = new SolidBrush(fill);
-        g.FillPath(brush, path);
-        if (!Primary && !Nav) { using var pen = new Pen(hover ? Orange : Hex("D8DFE6")); g.DrawPath(pen, path); }
+        float hot = Enabled ? warmth : 0;
+        bool down = pressed && hover && Enabled;
+        int inset = down ? S(2) : 0;
+        int y = down ? S(1) : 0;
+        Color fill, fg, border;
         if (Nav)
         {
-            if (Active) Box(g, Orange, 1, S(11), S(4), Height - S(22), 2);
-            Symbol(g, Glyph, 16, (U(Height) - 24) / 2, 18, fg);
-            Write(g, Text, Font, fg, S(54), 0, Width - S(58), Height);
+            fill = Mix(Mix(Navy, Hex("29394B"), hot), Hex("3B414A"), selection);
+            fg = Mix(Mix(Hex("D0DAE8"), White, hot), Hex("FFC395"), selection);
+            border = Mix(fill, Hex("5E514A"), selection);
         }
-        else Write(g, Text, Font, fg, S(4), 0, Width - S(8), Height, true);
-        if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(ClientRectangle, -5, -5), fg, fill);
+        else
+        {
+            fill = !Enabled ? Hex("EEF1F4") : Primary ? Mix(Hex("BD6132"), Hex("A64C20"), hot)
+                : Mix(White, Peach, Math.Max(selection, hot * .7f));
+            fg = !Enabled ? Hex("98A1AE") : Tint ?? (Primary ? White : Mix(Ink, Rust, selection));
+            border = Primary ? fill : Mix(Hex("D8DFE6"), Orange, Math.Max(hot, selection));
+        }
+        using var path = Round(new Rectangle(1 + inset, 1 + inset, Width - 3 - 2 * inset, Height - 3 - 2 * inset), S(Nav ? 12 : 9));
+        using var brush = new SolidBrush(fill);
+        g.FillPath(brush, path);
+        using var pen = new Pen(border, Math.Max(1, Zoom));
+        g.DrawPath(pen, path);
+        if (Nav)
+        {
+            int shift = S(hot * 4 + selection * 3);
+            Write(g, Glyph, Face(18, false, "Segoe MDL2 Assets"), fg, S(14) + shift, y, S(24), Height, true);
+            Write(g, Text, Font, fg, S(50) + shift, y, Width - S(82), Height);
+            float show = Math.Max(hot * .6f, selection);
+            if (show > 0)
+            {
+                float x = Width - S(24 - 4 * show), mid = Height / 2f + y;
+                using var arrow = new Pen(Mix(fill, fg, show), Math.Max(1, 1.6f * Zoom)) { LineJoin = LineJoin.Round };
+                g.DrawLines(arrow, new PointF[] { new(x, mid - S(4)), new(x + S(4), mid), new(x, mid + S(4)) });
+            }
+        }
+        else Write(g, Text, Font, fg, S(4), y, Width - S(8), Height, true);
+        if (Focused && ShowFocusCues && Width > S(14) && Height > S(14))
+        {
+            using var focus = Round(Rectangle.Inflate(ClientRectangle, -S(4), -S(4)), S(Nav ? 9 : 6));
+            using var outline = new Pen(Nav ? Hex("F0AA76") : fg, Math.Max(1, Zoom)) { DashStyle = DashStyle.Dot };
+            g.DrawPath(outline, focus);
+        }
     }
 }
 

@@ -120,6 +120,7 @@ internal static class Program
             Expect(New("legacy").Notebook.Read().Count == 0 && legacy.Bank.Search().Count == 30, "旧数据库升级保留题库");
             TimerChecks(all);
             AiChecks(app).GetAwaiter().GetResult();
+            ExtendedTimerChecks();
             if (args.Length > 0 && args[0] == "--ui") UiChecks(args.Length > 1 ? args[1] : Root);
             Console.WriteLine($"ALL PASSED ({checks})");
             return 0;
@@ -143,6 +144,30 @@ internal static class Program
         Expect(run.Tick() && run.Finished && run.Answers().All(a => a.Seconds == 10), "末题超时结束与耗时封顶");
         var single = new QuizSession([all[0]], 30, () => now);
         Expect(!single.Move(-1) && !single.Move(1) && single.Answered == 0, "单题上下界");
+    }
+
+    private static void ExtendedTimerChecks()
+    {
+        var app = New("long-quiz");
+        var paper = app.Quizzes.BuildPaper(new(Count: 2, Seconds: 300));
+        long now = 0;
+        var run = new QuizSession(paper.Questions, 300, () => now);
+        now = 61000;
+        Expect(run.Remaining == 239 && run.Choose(1) && run.Move(1), "超过 30 秒仍可作答与换题");
+        now += 89000;
+        Expect(run.Move(-1) && run.Remaining == 239 && run.Choice == "B", "长时限逐题独立计时");
+        now += 239000;
+        Expect(run.Tick() && run.Remaining == 211 && run.Index == 1, "5 分钟到期自动换题");
+        now += 212000;
+        Expect(run.Tick() && run.Finished && run.Answers().All(a => a.Seconds == 300), "末题超时结束，单题封顶 300 秒");
+        app.Quizzes.Submit(run.Id, run.Answers());
+        var restored = New("long-quiz");
+        Expect(restored.Stats.Get().Totals.Seconds == 600 && restored.Stats.History().All(h => h.Answer.Seconds == 300),
+            "长时限交卷、历史与累计时长持久化");
+        Throws<ArgumentException>(() => app.Quizzes.BuildPaper(new(Seconds: 9)), "组卷拒绝低于 10 秒");
+        Throws<ArgumentException>(() => app.Quizzes.BuildPaper(new(Seconds: 301)), "组卷拒绝超过 300 秒");
+        Throws<ArgumentException>(() => new QuizSession(paper.Questions, 301), "计时拒绝超过 300 秒");
+        Throws<ArgumentException>(() => QuizService.Grade(new Answer(paper.Questions[0], "A", 301)), "判分拒绝超过 300 秒");
     }
 
     private static async Task AiChecks(StudyApp app)
@@ -297,6 +322,12 @@ internal static class Program
         void Capture(string file, Form? dialog = null)
         {
             var f = dialog ?? main;
+            if (f is MainForm)
+            {
+                // 等待 200 ms 页面过渡结束后再保存截图。
+                var until = Environment.TickCount64 + 240;
+                while (Environment.TickCount64 < until) { Application.DoEvents(); Thread.Sleep(8); }
+            }
             Application.DoEvents(); f.Refresh();
             using var bmp = new Bitmap(f.Width, f.Height);
             f.DrawToBitmap(bmp, new Rectangle(0, 0, bmp.Width, bmp.Height));
@@ -376,6 +407,34 @@ internal static class Program
         using var dense = new MainForm(app) { StartPosition = FormStartPosition.Manual, Location = new Point(-4500, -2900), ShowInTaskbar = false };
         dense.Show(); dense.Go(4); Capture("scaled", dense);
         Expect(All(dense).OfType<DataGridView>().Single().Rows.Count == 5, "125% 缩放的报告页");
+        var nav = All(dense).OfType<ActionButton>().Where(b => b.Nav).ToArray();
+        foreach (int i in new[] { 0, 3, 5, 1, 2 }) nav[i].PerformClick();
+        var setup = dense.Current!;
+        var seconds = All(setup).OfType<NumericUpDown>().Single(n => n.Maximum == 300);
+        Expect(seconds.Minimum == 10 && seconds.Value == 30, "普通闯关每题 10～300 秒，默认 30 秒");
+        var shortcuts = All(setup).OfType<ActionButton>().Where(b => b.Text.EndsWith("分钟") || b.Text == "30 秒").ToList();
+        foreach (var (label, time) in new[] { ("1 分钟", 60), ("2 分钟", 120), ("30 秒", 30), ("5 分钟", 300) })
+        {
+            var preset = shortcuts.Single(b => b.Text == label);
+            preset.PerformClick();
+            Expect(seconds.Value == time && shortcuts.Single(b => b.Active) == preset, $"快捷时限 {label}");
+        }
+        nav[2].PerformClick();
+        Capture("setup300", dense);
+        Expect(dense.Current == setup && nav.Single(b => b.Active) == nav[2] && setup.Parent!.Top == UI.S(70) &&
+            seconds.Value == 300, "快速切换后定位正确，重复点击不重置设置");
+        seconds.Value = 95;
+        Expect(!shortcuts.Any(b => b.Active), "手动输入时限清除快捷选中状态");
+        All(setup).OfType<Button>().Single(b => b.Text == "开始闯关").PerformClick();
+        Expect(dense.Current is QuizForm q && q.Session.Seconds == 95 && q.Parent!.Top == UI.S(70), "自定义时限立即进入答题");
+        using var review = new MainForm(app) { StartPosition = FormStartPosition.Manual, Location = new Point(-4500, -2900), ShowInTaskbar = false };
+        review.Show();
+        review.Go(2, new QuizOptions(Count: 1), [list[0]]);
+        All(review).OfType<Button>().Single(b => b.Text == "5 分钟").PerformClick();
+        All(review).OfType<Button>().Single(b => b.Text == "开始错题重练").PerformClick();
+        Expect(review.Current is QuizForm retry && retry.Session.Seconds == 300 &&
+            All(retry).OfType<Label>().Any(l => l.Text.Contains("05:00")), "错题重练支持 5 分钟并按分秒显示");
+        Capture("review300", review);
         UI.Zoom = 1;
     }
 }

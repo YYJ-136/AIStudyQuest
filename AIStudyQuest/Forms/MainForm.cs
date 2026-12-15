@@ -4,6 +4,9 @@ internal sealed class MainForm : Form
 {
     internal readonly StudyApp App;
     private readonly Panel host;
+    private readonly Surface marker;
+    private readonly Transition navigation = new();
+    private int currentPage = -1;
     private readonly ActionButton[] nav = new ActionButton[6];
     private readonly Label title, sub, account;
     private readonly Surface level;
@@ -32,10 +35,16 @@ internal sealed class MainForm : Form
         LabelAt(sidebar, "AI Study", 72, 18, 122, 30, 22, true, White);
         LabelAt(sidebar, "学习闯关系统", 74, 49, 118, 19, 12, false, Hex("B7C2D0"));
         LabelAt(sidebar, "学习空间", 29, 107, 130, 25, 12, true, Hex("8E9DB2"));
+        marker = Card(sidebar, 8, 155, 4, 26, fill: Hex("FFB27A"));
+        marker.Outline = false;
         for (int i = 0; i < nav.Length; i++)
         {
             int index = i;
-            var button = Btn(sidebar, titles[i], 14, 145 + i * 54, 176, 46, () => Go(index));
+            var button = Btn(sidebar, titles[i], 18, 145 + i * 54, 172, 46, () =>
+            {
+                // 重复点击当前栏目时保留筛选、时限和未入库的候选题。
+                if (currentPage != index) Go(index);
+            });
             button.Nav = true; button.Glyph = glyphs[i]; button.Font = Face(15, true); nav[i] = button;
         }
         account = LabelAt(sidebar, "", 25, 596, 165, 28, 15, true, White, Foot);
@@ -80,13 +89,25 @@ internal sealed class MainForm : Form
             Write(g, $"{p.Progress} / 100 XP", Face(14, true), Ink, S(190), 0, S(107), S(h), false, true);
         };
         level.Invalidate();
-        for (int i = 0; i < nav.Length; i++) { nav[i].Active = i == section; nav[i].Invalidate(); }
+        bool animate = Visible && currentPage >= 0 && currentPage != page;
+        currentPage = page;
+        for (int i = 0; i < nav.Length; i++) nav[i].SetSelected(i == section, animate);
+        if (nav.Any(button => button.Focused)) nav[section].Focus();
+        int from = marker.Top;
+        int target = nav[section].Top + (nav[section].Height - marker.Height) / 2;
+        // 计时答题直接显示，避免进场动画占用答题时间。
+        int offset = page == 6 || import ? 0 : S(14);
         host.SuspendLayout();
         Current?.Dispose();
         Current = next;
         next.Dock = DockStyle.Fill;
         host.Controls.Add(next);
         host.ResumeLayout(true);
+        navigation.Run(animate ? 200 : 0, t =>
+        {
+            marker.Top = from + (int)Math.Round((target - from) * t);
+            host.Top = S(70) + (int)Math.Round(offset * (1 - t));
+        });
         next.EnterPage();
         if (import && next is AiGeneratorForm ai) ai.LoadFile();
     }
@@ -94,6 +115,12 @@ internal sealed class MainForm : Form
     internal void Play(QuizOptions options, List<Question> questions, bool review)
     {
         Go(6, options, questions, retry: review);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) navigation.Dispose();
+        base.Dispose(disposing);
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
