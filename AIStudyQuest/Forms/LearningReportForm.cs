@@ -9,7 +9,7 @@ internal sealed class LearningReportForm : StudyPage
         var header = Card(this, 24, 19, 908, 89, Wide);
         LabelAt(header, $"学习 {t.Days} 天    ·    完成 {t.Sessions} 场    ·    覆盖 {t.Covered} / {t.Questions} 题", 16, 9, 470, 33, 17, true);
         LabelAt(header, $"作答 {t.Attempts} 次，答对 {t.Correct} 次    /    正确率 {Rate(t.Attempts, t.Correct)}    /    错题重练 {t.Reviews} 次", 16, 45, 490, 30, 14, false, Muted);
-        Btn(header, "备份数据", 520, 24, 109, 40, Backup, false, RightTop);
+        if (App.Admin) Btn(header, "备份数据", 520, 24, 109, 40, Backup, false, RightTop);
         Btn(header, "答题历史", 641, 24, 109, 40, History, false, RightTop);
         Btn(header, "学习目标", 762, 24, 125, 40, () => Preferences(p), true, RightTop);
         var chart = Card(this, 24, 123, 475, 211, Wide);
@@ -73,12 +73,12 @@ internal sealed class LearningReportForm : StudyPage
     }
     private void History()
     {
-        using var dialog = new DialogBase("答题历史 · 最近 300 条，双击查看作答时的题面", 900, 552);
+        using var dialog = new DialogBase("答题历史 · 最近 300 条已批记录，双击查看作答时的题面", 900, 552);
         var grid = Table(dialog, 16, 20, 868, 468, ("时间", 173), ("类型", 76), ("题目", 0), ("选择", 67), ("答案", 65), ("用时", 67), ("结果", 71));
         foreach (var (time, review, a, correct) in App.Stats.History())
         {
             int i = grid.Rows.Add(time.ToString("yyyy-MM-dd HH:mm:ss"), review ? "重练" : "闯关", a.Question.Title,
-                a.Choice == "" ? "—" : a.Choice, a.Question.CorrectAnswer, a.Seconds + " 秒", correct ? "正确" : "错误");
+                a.Choice == "" ? "—" : a.Question.Subjective ? "简答" : a.Choice, a.Question.Subjective ? "详见" : a.Question.CorrectAnswer, a.Seconds + " 秒", correct ? "正确" : "错误");
             grid.Rows[i].Tag = a;
         }
         if (grid.Rows.Count == 0) { Info("尚无答题记录。完成一场闯关后再来查看。"); return; }

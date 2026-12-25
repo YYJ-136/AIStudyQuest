@@ -5,7 +5,8 @@ internal sealed class QuizForm : StudyPage
     private readonly System.Windows.Forms.Timer timer = new() { Interval = 100 };
     private readonly Label position, clock, meta;
     private readonly Surface progress, body;
-    private readonly TextBox question;
+    private readonly TextBox question, essay;
+    private bool loading;
     private readonly RadioButton[] options = new RadioButton[4];
     private readonly Panel scroll;
     private readonly ActionButton previous, next, handIn;
@@ -44,6 +45,15 @@ internal sealed class QuizForm : StudyPage
             options[i] = option;
             scroll.Controls.Add(option);
         }
+        essay = Input(body, 30, 218, 846,  "在这里输入你的回答（最多 4000 字）。提交后由管理员批改，可使用 AI 辅助。", 252, All, true);
+        essay.MaxLength = 4000;
+        essay.Font = Face(17);
+        essay.TextChanged += (_, _) =>
+        {
+            if (loading) return;
+            if (Session.WriteText(essay.Text)) ShowChoice();
+            else UpdateTime();
+        };
         previous = Btn(body, "上一题", 26, 501, 116, 42, () => Navigate(-1), false, Foot);
         handIn = Btn(body, "提前交卷", 605, 501, 126, 42, () => Submit(false), false, End);
         next = Btn(body, "下一题", 746, 501, 134, 42, () =>
@@ -81,16 +91,23 @@ internal sealed class QuizForm : StudyPage
             options[i].Text = $"  {Letters[i]}.   {q.Options[i]}";
             options[i].Enabled = !Session.Expired;
         }
+        scroll.Visible = !q.Subjective;
+        essay.Visible = q.Subjective;
+        loading = true;
+        essay.Text = q.Subjective ? Session.Choice : "";
+        essay.ReadOnly = Session.Expired;
+        loading = false;
+        if (q.Subjective) essay.Focus();
         previous.Enabled = Session.Index > 0;
         handIn.Visible = Session.Index != Session.Questions.Count - 1;
         next.Text = handIn.Visible ? "下一题" : "交卷";
-        ArrangeOptions();
+        if (!q.Subjective) ArrangeOptions();
         ShowChoice(); ShowClock();
     }
     private void ShowChoice()
     {
         var q = Session.Questions[Session.Index];
-        meta.Text = $"{(review ? "错题重练" : "单选")}    /    {q.KnowledgePoint}    /    {Difficulties[q.Difficulty - 1]}        已答 {Session.Answered} 题";
+        meta.Text = $"{(review ? "重练 " + q.Kind : q.Kind)}    /    {q.KnowledgePoint}    /    {Difficulties[q.Difficulty - 1]}        已答 {Session.Answered} 题";
         for (int i = 0; i < 4; i++)
         {
             bool chosen = Session.Choice == Letters[i];
@@ -126,7 +143,8 @@ internal sealed class QuizForm : StudyPage
     private void Submit(bool automatic)
     {
         if (submitting || committed) return;
-        if (!automatic && !Ask($"本场共 {Session.Questions.Count} 题，还有 {Session.Questions.Count - Session.Answered} 题未作答。\n确认交卷并计分吗？"))
+        string prompt = Session.Questions.Any(q => q.Subjective) ? "主观题将由管理员批改，可使用 AI 辅助。确认交卷吗？" : "确认交卷并计分吗？";
+        if (!automatic && !Ask($"本场共 {Session.Questions.Count} 题，还有 {Session.Questions.Count - Session.Answered} 题未作答。\n{prompt}"))
         { UpdateTime(); return; }
         submitting = true; timer.Stop(); next.Enabled = handIn.Enabled = false;
         try
@@ -140,12 +158,12 @@ internal sealed class QuizForm : StudyPage
             next.Enabled = handIn.Enabled = true;
             if (Session.Finished)
             {
-                previous.Enabled = false; foreach (var item in options) item.Enabled = false;
+                previous.Enabled = false; essay.ReadOnly = true; foreach (var item in options) item.Enabled = false;
                 next.Text = "重试交卷";
             }
             else timer.Start();
         }
     }
-    public override bool CanLeave() => committed || (!submitting && Ask("本场还未交卷，离开将丢弃本场选择。确定离开吗？"));
+    public override bool CanLeave() => committed || (!submitting && Ask("本场还未交卷，离开将丢弃本场作答。确定离开吗？"));
     protected override void Dispose(bool disposing) { if (disposing) timer.Dispose(); base.Dispose(disposing); }
 }

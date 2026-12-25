@@ -7,7 +7,7 @@ public sealed class QuizService(Database db)
         if (o.Count is < 1 or > 100 || !QuizOptions.ValidTime(o.Seconds) || o.Difficulty is < 1 or > 3)
             throw new ArgumentException("请检查题量、难度和时限。");
         var rows = db.Read(s => s.Draw(o));
-        if (rows.Count == 0) return new(rows, "题库为空，请先添加题目或使用 AI 出题。");
+        if (rows.Count == 0) return new(rows, "所选题型暂无题目，请切换题型或先添加题目。");
         List<string> notes = [];
         var cross = rows.Count(x => o.KnowledgePoint != null && x.KnowledgePoint != o.KnowledgePoint);
         var harder = rows.Count(x => (o.KnowledgePoint == null || x.KnowledgePoint == o.KnowledgePoint)
@@ -20,6 +20,12 @@ public sealed class QuizService(Database db)
 
     public static QuizRecord Grade(Answer a)
     {
+        if (a.Question.Subjective)
+        {
+            if (a.Choice.Length > 4000 || a.Seconds is < 0 or > QuizOptions.MaxSeconds)
+                throw new ArgumentException("主观题回答超过 4000 字或计时异常。");
+            return new(a, false, 0, Pending: true);
+        }
         if (a.Choice is not ("" or "A" or "B" or "C" or "D") || a.Seconds is < 0 or > QuizOptions.MaxSeconds)
             throw new ArgumentException("答案或计时数据异常。");
         bool right = a.Choice == a.Question.CorrectAnswer;
@@ -58,7 +64,7 @@ public sealed class QuizSession
     public IReadOnlyList<Question> Questions { get; }
     public int Seconds { get; }
     public int Index { get; private set; }
-    public int Answered => choices.Count(c => c != "");
+    public int Answered => choices.Count(c => !string.IsNullOrWhiteSpace(c));
     public bool Finished { get; private set; }
     public string Choice => choices[Index];
     public bool Expired => used[Index] >= Limit;
@@ -76,9 +82,16 @@ public sealed class QuizSession
         since = clock();
     }
 
+    public bool WriteText(string text)
+    {
+        if (!Questions[Index].Subjective || Finished || Elapsed >= Limit || text.Length > 4000) return false;
+        choices[Index] = text;
+        return true;
+    }
+
     public bool Choose(int index)
     {
-        if (Finished || Elapsed >= Limit || index is < 0 or > 3) return false;
+        if (Questions[Index].Subjective || Finished || Elapsed >= Limit || index is < 0 or > 3) return false;
         choices[Index] = "ABCD"[index].ToString();
         return true;
     }

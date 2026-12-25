@@ -6,6 +6,7 @@ public static class QuestionJson
     public static string Export(IEnumerable<Question> items) =>
         JsonSerializer.Serialize(items.Select(q => new
         {
+            q.Subjective,
             q.Title,
             q.OptionA,
             q.OptionB,
@@ -50,8 +51,9 @@ public static class QuestionJson
             if (!fields.TryGetValue("difficulty", out var d) || d.ValueKind != JsonValueKind.Number
                 || !d.TryGetInt32(out int difficulty) || difficulty is < 1 or > 3)
             { difficulty = 1; notices.Add("难度已改为简单"); }
+            bool essay = fields.TryGetValue("subjective", out var kind) && kind.ValueKind == JsonValueKind.True;
             var q = new Question(Field("title"), Field("optionA"), Field("optionB"), Field("optionC"), Field("optionD"),
-                Field("correctAnswer").ToUpperInvariant(), Field("explanation"), kp, difficulty, source);
+                essay ? Field("correctAnswer") : Field("correctAnswer").ToUpperInvariant(), Field("explanation"), kp, difficulty, source, Subjective: essay);
             if (q.Explanation.Length < 5) notices.Add("建议补充解析");
             drafts.Add(new Draft(q, string.Join("，", notices)));
         }

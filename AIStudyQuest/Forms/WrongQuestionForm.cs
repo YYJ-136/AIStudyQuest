@@ -64,7 +64,7 @@ internal sealed class WrongQuestionForm : StudyPage
     {
         if (Selected is not { } x) { Info("请先选择一道错题。"); return; }
         var w = x.Wrong;
-        using var d = new DetailDialog(w.Question, w.LastWrongAnswer, $"上方显示最近一次错误选择及当前题面。\r\n最近作答  {w.LastAttemptAt:yyyy-MM-dd HH:mm:ss}   {(w.LastAttemptWrong ? "答错或未答" : "答对")}\r\n最近复习  {w.LastReviewedAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "未复习"}");
+        using var d = new DetailDialog(w.Question, w.LastWrongAnswer, $"上方显示最近一次未达标的作答及当前题面。\r\n最近作答  {w.LastAttemptAt:yyyy-MM-dd HH:mm:ss}   {(w.LastAttemptWrong ? "答错或未答" : "答对")}\r\n最近复习  {w.LastReviewedAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "未复习"}");
         d.ShowDialog(this);
     }
     private void Practice(bool selected)

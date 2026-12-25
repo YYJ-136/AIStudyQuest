@@ -45,7 +45,10 @@ public sealed class StatisticsService(Database db)
 
 public sealed class StudyApp(Database database, bool demo = false)
 {
-    public AiConfig AiSettings { get; set; } = AiConfig.Load();
+    public Account User { get; } = database.Account ?? throw new InvalidOperationException("请先登录。");
+    public bool Admin => User.IsAdmin;
+    public ReviewService Reviews { get; } = new(database);
+    public AiConfig AiSettings { get; set; } = database.Account?.IsAdmin == true ? AiConfig.Load() : new("", "", "");
     public Database Db { get; } = database;
     public QuestionService Bank { get; } = new(database);
     public QuizService Quizzes { get; } = new(database);
@@ -57,7 +60,7 @@ public sealed class StudyApp(Database database, bool demo = false)
     public void SeedDemo()
     {
         if (!Demo || Stats.Get().Totals.Attempts != 0) return;
-        var all = Bank.Search().OrderBy(q => q.Id).ToList();
+        var all = Bank.Search().Where(q => !q.Subjective).OrderBy(q => q.Id).ToList();
         if (all.Count < 15) return;
         var profile = Stats.Profile();
         Stats.SetPreferences(profile with { Nickname = "小满" });

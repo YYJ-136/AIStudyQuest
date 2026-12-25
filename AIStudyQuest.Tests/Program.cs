@@ -11,7 +11,7 @@ using System.Text;
 
 namespace AIStudyQuest.Tests;
 
-internal static class Program
+internal static partial class Program
 {
     private static int checks;
     private static readonly string Root = Path.Combine(Path.GetTempPath(), "AIStudyTests-" + Guid.NewGuid().ToString("N"));
@@ -29,7 +29,9 @@ internal static class Program
     private static StudyApp New(string name, bool seed = true, bool demo = false)
     {
         var db = new Database(Path.Combine(Root, name + ".db"));
-        db.Initialize(seed); return new StudyApp(db, demo);
+        db.Initialize(seed);
+        var session = db.NeedsSetup ? db.Register("testadmin", "local-test", true) : db.Login("testadmin", "local-test");
+        return new StudyApp(session, demo);
     }
     private static Answer Right(Question q) => new(q, q.CorrectAnswer, 11);
     private static Answer Wrong(Question q) => new(q, q.CorrectAnswer == "A" ? "C" : "A", 14);
@@ -121,6 +123,7 @@ internal static class Program
             TimerChecks(all);
             AiChecks(app).GetAwaiter().GetResult();
             ExtendedTimerChecks();
+            VersionTwo();
             if (args.Length > 0 && args[0] == "--ui") UiChecks(args.Length > 1 ? args[1] : Root);
             Console.WriteLine($"ALL PASSED ({checks})");
             return 0;
@@ -336,6 +339,7 @@ internal static class Program
             client.Save(Path.Combine(folder, file + ".png"), ImageFormat.Png);
             Console.WriteLine("Rendered " + file);
         }
+        VersionTwoUI(Capture);
         for (int i = 0; i < 6; i++) { main.Go(i); Capture("page" + i); }
         using var settingsTimer = new System.Windows.Forms.Timer { Interval = 50 };
         bool displayedResolvedAddress = false;

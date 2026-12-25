@@ -3,6 +3,8 @@ namespace AIStudyQuest.Forms;
 internal sealed class MainForm : Form
 {
     internal readonly StudyApp App;
+    internal bool SwitchAccount { get; private set; }
+    private readonly ActionButton reviews;
     private readonly Panel host;
     private readonly Surface marker;
     private readonly Transition navigation = new();
@@ -47,13 +49,17 @@ internal sealed class MainForm : Form
             });
             button.Nav = true; button.Glyph = glyphs[i]; button.Font = Face(15, true); nav[i] = button;
         }
-        account = LabelAt(sidebar, "", 25, 596, 165, 28, 15, true, White, Foot);
-        LabelAt(sidebar, app.Demo ? "演示数据库     v1.0" : "本地数据库     v1.0", 25, 626, 165, 28, 13, false,
+        reviews = Btn(sidebar, "", 18, 480, 172, 42, () => Go(8));
+        reviews.Nav = true;
+        reviews.Glyph = "\uE9D5";
+        Btn(sidebar, "切换账号", 22, 535, 160, 34, () => { SwitchAccount = true; Close(); });
+        account = LabelAt(sidebar, "", 22, 596, 177, 28, 14, true, White, Foot);
+        LabelAt(sidebar, app.Demo ? "演示数据库     v2.0.1" : "本地数据库     v2.0.1", 25, 626, 165, 28, 13, false,
             app.Demo ? Hex("FFBC8B") : Hex("A9B8CC"), Foot);
         var header = new Panel { BackColor = White }.At(this, 204, 0, 956, 70, Wide);
         header.Paint += (_, e) => { using var pen = new Pen(Line); e.Graphics.DrawLine(pen, 0, header.Height - 1, header.Width, header.Height - 1); };
         title = LabelAt(header, "", 26, 8, 202, 52, 22, true);
-        sub = LabelAt(header, "", 232, 14, 260, 40, 13, false, Muted);
+        sub = LabelAt(header, "", 232, 14, 380, 40, 13, false, Muted);
         level = Card(header, 634, 12, 298, 46, RightTop);
         level.Outline = false;
         host = new Panel { BackColor = Paper }.At(this, 204, 70, 956, 610, All);
@@ -74,13 +80,15 @@ internal sealed class MainForm : Form
             5 => new AiGeneratorForm(this),
             6 => new QuizForm(this, options!, review!, retry),
             7 => new QuizResultForm(this, result!),
+            8 => new ReviewPage(this),
             _ => throw new ArgumentOutOfRangeException(nameof(page))
         };
         int section = page >= 6 ? 2 : page;
         var p = result?.Profile ?? App.Stats.Profile();
-        title.Text = page == 7 ? "闯关结算" : titles[section];
-        sub.Text = DateTime.Now.ToString("yyyy 年 M 月 d 日    dddd", CultureInfo.GetCultureInfo("zh-CN"));
-        account.Text = Clip(p.Nickname, 9) + (App.Demo ? "  · 演示" : "");
+        string reviewTitle = App.Admin ? "审批与批改" : "申请与成绩";
+        if (page != 8) UpdatePending();
+        title.Text = page == 8 ? reviewTitle : page == 7 ? "闯关结算" : titles[section];
+        account.Text = (App.Admin ? "管理员  " : "用户  ") + Clip(App.User.Username, 8);
         level.Art = (g, w, h) =>
         {
             Box(g, Peach, 0, S(7), S(65), S(32), S(15));
@@ -91,10 +99,12 @@ internal sealed class MainForm : Form
         level.Invalidate();
         bool animate = Visible && currentPage >= 0 && currentPage != page;
         currentPage = page;
-        for (int i = 0; i < nav.Length; i++) nav[i].SetSelected(i == section, animate);
-        if (nav.Any(button => button.Focused)) nav[section].Focus();
+        for (int i = 0; i < nav.Length; i++) nav[i].SetSelected(page != 8 && i == section, animate);
+        reviews.SetSelected(page == 8, animate);
+        var active = page == 8 ? reviews : nav[section];
+        if (nav.Any(button => button.Focused)) active.Focus();
         int from = marker.Top;
-        int target = nav[section].Top + (nav[section].Height - marker.Height) / 2;
+        int target = active.Top + (active.Height - marker.Height) / 2;
         // 计时答题直接显示，避免进场动画占用答题时间。
         int offset = page == 6 || import ? 0 : S(14);
         host.SuspendLayout();
@@ -112,6 +122,17 @@ internal sealed class MainForm : Form
         if (import && next is AiGeneratorForm ai) ai.LoadFile();
     }
 
+    internal ReviewCounts UpdatePending()
+    {
+        var counts = App.Reviews.Counts();
+        reviews.Text = App.Admin ? "审批与批改" : "申请与成绩";
+        reviews.SetUnread(counts.Unread);
+        sub.Text = counts.Pending + counts.Unread > 0
+            ? $"{reviews.Text}    ·    未读 {counts.Unread} 条    ·    {(App.Admin ? "待处理" : "等待处理")} {counts.Pending} 项" :
+            DateTime.Now.ToString("yyyy 年 M 月 d 日    dddd", CultureInfo.GetCultureInfo("zh-CN"));
+        return counts;
+    }
+
     internal void Play(QuizOptions options, List<Question> questions, bool review)
     {
         Go(6, options, questions, retry: review);
@@ -127,6 +148,7 @@ internal sealed class MainForm : Form
     {
         if (e.CloseReason == CloseReason.UserClosing && Current?.CanLeave() == false) e.Cancel = true;
         base.OnFormClosing(e);
+        if (e.Cancel) SwitchAccount = false;
     }
 }
 internal abstract class StudyPage : UserControl

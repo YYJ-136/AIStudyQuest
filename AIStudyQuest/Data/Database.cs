@@ -1,6 +1,6 @@
 namespace AIStudyQuest.Data;
 
-public sealed class Database(string file)
+public sealed partial class Database(string file)
 {
     public string FilePath { get; } = Path.GetFullPath(file);
 
@@ -20,7 +20,7 @@ public sealed class Database(string file)
     internal T Read<T>(Func<Store, T> read)
     {
         using var db = Open();
-        return read(new Store(db, null));
+        return read(new Store(db, null, UserId));
     }
 
     // 写入委托中的任何异常都会使未提交的事务在 Dispose 时回滚。
@@ -28,7 +28,7 @@ public sealed class Database(string file)
     {
         using var db = Open();
         using var transaction = db.BeginTransaction();
-        T result = write(new Store(db, transaction));
+        T result = write(new Store(db, transaction, UserId));
         transaction.Commit();
         return result;
     }
@@ -48,12 +48,21 @@ public sealed class Database(string file)
         return Write(s =>
         {
             int version = s.Int("PRAGMA user_version");
-            if (version > 2) throw new InvalidDataException("数据库版本较新，请用更新版本的程序打开。");
+            if (version > 4) throw new InvalidDataException("数据库版本较新，请用更新版本的程序打开。");
             bool first = version == 0 && s.Int("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='Questions'") == 0;
             if (version == 0 && !first)
                 throw new InvalidDataException("数据库格式不兼容，请先备份原库，再使用新的数据文件。");
             if (version == 1) s.Exec("ALTER TABLE UserProfile ADD COLUMN TopicNotes TEXT NOT NULL DEFAULT '{}'");
+            bool migrate = version is 1 or 2 && s.Int("SELECT COUNT(*) FROM sqlite_master WHERE name='Accounts'") == 0;
+            if (migrate) s.BeginUpgrade();
+            if (version == 3)
+                s.Exec("""
+                    ALTER TABLE Proposals ADD COLUMN Revision INTEGER NOT NULL DEFAULT 0;
+                    ALTER TABLE Proposals ADD COLUMN NoticeRead INTEGER NOT NULL DEFAULT 0 CHECK(NoticeRead IN (0,1));
+                    ALTER TABLE QuizRecords ADD COLUMN NoticeRead INTEGER NOT NULL DEFAULT 0 CHECK(NoticeRead IN (0,1));
+                    """);
             s.Exec(Resource("Data.Schema.sql"));
+            if (migrate) s.CopyLegacy();
             if (first && seed)
             {
                 foreach (var row in QuestionJson.Parse(Resource("Assets.questions.json")))
@@ -67,24 +76,30 @@ public sealed class Database(string file)
 
     public void Backup(string destination)
     {
+        RequireAdmin();
+        BackupSnapshot(destination);
+    }
+
+    internal void BackupSnapshot(string destination)
+    {
         if (File.Exists(destination)) throw new IOException("请为备份选择新的文件名。");
         using var source = Open();
         using var target = new Database(destination).Open();
         source.BackupDatabase(target);
     }
 
-    public void DailyBackup()
+    internal void DailyBackup()
     {
         string folder = Path.Combine(Path.GetDirectoryName(FilePath)!, "backups");
         string name = Path.GetFileNameWithoutExtension(FilePath);
         string target = Path.Combine(folder, $"{name}-{DateTime.Today:yyyyMMdd}.db");
         if (File.Exists(target)) return;
         Directory.CreateDirectory(folder);
-        Backup(target);
+        BackupSnapshot(target);
     }
 }
 
-internal sealed partial class Store(SqliteConnection db, SqliteTransaction? transaction)
+internal sealed partial class Store(SqliteConnection db, SqliteTransaction? transaction, int owner)
 {
     internal static string Stamp(DateTime date) => date.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
     internal static DateTime? Date(SqliteDataReader r, int i) => r.IsDBNull(i) ? null : r.GetDateTime(i);
@@ -95,6 +110,7 @@ internal sealed partial class Store(SqliteConnection db, SqliteTransaction? tran
         var cmd = db.CreateCommand();
         cmd.Transaction = transaction;
         cmd.CommandText = sql;
+        if (sql.Contains("$owner", StringComparison.Ordinal)) cmd.Parameters.AddWithValue("$owner", owner);
         for (int i = 0; i < values.Length; i++) cmd.Parameters.AddWithValue("$p" + i, values[i] ?? DBNull.Value);
         return cmd;
     }

@@ -9,6 +9,7 @@ internal static class UI
     public static readonly Color Navy = Hex("1A2330"), Orange = Hex("D4875A"), Ink = Hex("1F2937"), Muted = Hex("697589"),
         Green = Hex("2E7D6B"), Red = Hex("C0392B"), Paper = Hex("F5F7FA"), Line = Hex("E2E7ED"), White = Color.White,
         Peach = Hex("FCF0E7"), Mint = Hex("E4F3EF"), Rust = Hex("A44C22"), Blue = Hex("48689A");
+    public static readonly Color Notice = Hex("CC4759"), Waiting = Hex("FFF1F2"), Rose = Hex("A44957");
     public const AnchorStyles Wide = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right;
     public const AnchorStyles RightTop = AnchorStyles.Top | AnchorStyles.Right;
     public const AnchorStyles All = Wide | AnchorStyles.Bottom;
@@ -59,19 +60,23 @@ internal static class UI
         return button;
     }
     public static TextBox Input(Control c, int x, int y, int w, string hint = "", int h = 32,
-        AnchorStyles anchor = AnchorStyles.Top | AnchorStyles.Left, bool multi = false) =>
-        new TextBox
+        AnchorStyles anchor = AnchorStyles.Top | AnchorStyles.Left, bool multi = false)
+    {
+        int padY = multi ? 5 : Math.Max(1, (h - U(Face(15).Height)) / 2);
+        return new FramedInput
         {
+            FramePadding = S(padY),
             PlaceholderText = hint,
             Font = Face(15),
             ForeColor = Ink,
             AutoSize = false,
-            BorderStyle = BorderStyle.FixedSingle,
+            BorderStyle = BorderStyle.None,
             Multiline = multi,
             ScrollBars = multi ? ScrollBars.Vertical : ScrollBars.None,
             AcceptsReturn = multi
         }
-            .At(c, x, y, w, h, anchor);
+            .At(c, x + 6, y + padY, w - 12, h - padY * 2, anchor);
+    }
 
     public static ComboBox Pick(Control c, int x, int y, int w, IEnumerable<string> items, int index = 0, bool edit = false,
         AnchorStyles anchor = AnchorStyles.Top | AnchorStyles.Left)
@@ -145,16 +150,24 @@ internal static class UI
 
     public static TextBox Reading(Control c, int x, int y, int w, int h, AnchorStyles anchor = All)
     {
-        var t = Input(c, x, y, w, "", h, anchor, true);
+        var t = new TextBox
+        {
+            Font = Face(15), ForeColor = Ink, BorderStyle = BorderStyle.None,
+            Multiline = true, ScrollBars = ScrollBars.Vertical
+        }.At(c, x, y, w, h, anchor);
         t.ReadOnly = true;
         t.BackColor = White;
-        t.BorderStyle = BorderStyle.None;
         t.WordWrap = true;
         t.TabStop = false;
         return t;
     }
     public static string Explain(Question q, string? choice = null)
     {
+        if (q.Subjective)
+        {
+            string text = choice == null ? "" : "\r\n\r\n作答\r\n" + (string.IsNullOrWhiteSpace(choice) ? "未作答" : choice);
+            return $"{q.Title}{text}\r\n\r\n参考答案\r\n{q.CorrectAnswer}\r\n\r\n评分要点（10 分）\r\n{q.Explanation}";
+        }
         var list = q.Options.Select((s, i) => $"{Letters[i]}.  {s}");
         string reply = choice == null ? "" : $"你的答案  {(choice.Length == 0 ? "未作答" : choice)}      ";
         return $"{q.Title}\r\n\r\n{string.Join("\r\n", list)}\r\n\r\n{reply}正确答案  {q.CorrectAnswer}\r\n解析  {(q.Explanation.Length == 0 ? "暂无解析" : q.Explanation)}";
@@ -223,6 +236,51 @@ internal static class UI
     {
         Box(g, Line, x, y, w, h, h / 2);
         if (ratio > 0) Box(g, color, x, y, (float)(w * Math.Min(1, ratio)), h, h / 2);
+    }
+}
+
+// Draw outside the native edit area so empty fields keep their outline while showing a placeholder.
+internal sealed class FramedInput : TextBox
+{
+    internal int FramePadding;
+    private Control? host;
+    private Rectangle outline;
+
+    protected override void OnParentChanged(EventArgs e)
+    {
+        if (host != null) host.Paint -= DrawFrame;
+        base.OnParentChanged(e);
+        host = Parent;
+        if (host != null) host.Paint += DrawFrame;
+        RefreshFrame();
+    }
+
+    protected override void OnVisibleChanged(EventArgs e) { base.OnVisibleChanged(e); RefreshFrame(); }
+    protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); RefreshFrame(); }
+    protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); RefreshFrame(); }
+    protected override void OnLocationChanged(EventArgs e) { base.OnLocationChanged(e); RefreshFrame(); }
+    protected override void OnSizeChanged(EventArgs e) { base.OnSizeChanged(e); RefreshFrame(); }
+
+    private void RefreshFrame()
+    {
+        if (host == null || host.IsDisposed || host.Disposing) return;
+        if (!outline.IsEmpty) host.Invalidate(outline);
+        outline = Rectangle.Inflate(Bounds, S(6), FramePadding);
+        host.Invalidate(outline);
+    }
+
+    private void DrawFrame(object? sender, PaintEventArgs e)
+    {
+        if (!Visible || !outline.IntersectsWith(e.ClipRectangle)) return;
+        var g = e.Graphics;
+        var saved = g.Save();
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        using var frame = Round(Rectangle.Inflate(outline, -1, -1), S(4));
+        using var fill = new SolidBrush(BackColor);
+        using var stroke = new Pen(Focused ? Blue : Hex("A3B1C2"), Math.Max(1f, UI.Zoom * (Focused ? 1.6f : 1f)));
+        g.FillPath(fill, frame);
+        g.DrawPath(stroke, frame);
+        g.Restore(saved);
     }
 }
 
@@ -304,6 +362,14 @@ internal sealed class ActionButton : Button
     internal bool Active { get; private set; }
     internal string Glyph = "";
     internal Color? Tint;
+    internal int UnreadCount { get; private set; }
+
+    internal void SetUnread(int count)
+    {
+        UnreadCount = count;
+        AccessibleDescription = count > 0 ? $"未读 {count} 条" : "";
+        Invalidate();
+    }
 
     public ActionButton()
     {
@@ -393,14 +459,22 @@ internal sealed class ActionButton : Button
             Write(g, Glyph, Face(18, false, "Segoe MDL2 Assets"), fg, S(14) + shift, y, S(24), Height, true);
             Write(g, Text, Font, fg, S(50) + shift, y, Width - S(82), Height);
             float show = Math.Max(hot * .6f, selection);
-            if (show > 0)
+            if (show > 0 && UnreadCount == 0)
             {
                 float x = Width - S(24 - 4 * show), mid = Height / 2f + y;
                 using var arrow = new Pen(Mix(fill, fg, show), Math.Max(1, 1.6f * Zoom)) { LineJoin = LineJoin.Round };
                 g.DrawLines(arrow, new PointF[] { new(x, mid - S(4)), new(x + S(4), mid), new(x, mid + S(4)) });
             }
         }
-        else Write(g, Text, Font, fg, S(4), y, Width - S(8), Height, true);
+        else Write(g, Text, Font, fg, S(4), y, Width - S(UnreadCount > 0 ? 30 : 8), Height, true);
+        if (UnreadCount > 0)
+        {
+            string count = UnreadCount > 99 ? "99+" : UnreadCount.ToString();
+            int h = S(19), w = S(count.Length == 1 ? 19 : count.Length == 2 ? 24 : 30);
+            int left = Width - w - S(7), top = Nav ? (Height - h) / 2 : S(5);
+            Box(g, Notice, left, top, w, h, h / 2);
+            Write(g, count, Face(11, true), White, left, top, w, h, true);
+        }
         if (Focused && ShowFocusCues && Width > S(14) && Height > S(14))
         {
             using var focus = Round(Rectangle.Inflate(ClientRectangle, -S(4), -S(4)), S(Nav ? 9 : 6));

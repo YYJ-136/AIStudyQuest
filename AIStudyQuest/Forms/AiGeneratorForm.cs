@@ -3,7 +3,7 @@ namespace AIStudyQuest.Forms;
 internal sealed class AiGeneratorForm : StudyPage
 {
     private readonly TextBox topic, notes, preview;
-    private readonly ComboBox difficulty;
+    private readonly ComboBox difficulty, kind;
     private readonly NumericUpDown count;
     private readonly ActionButton generate, save, stop, selectAll;
     private readonly DataGridView table;
@@ -19,6 +19,8 @@ internal sealed class AiGeneratorForm : StudyPage
     {
         var top = Card(this, 24, 20, 908, 208, Wide);
         LabelAt(top, "AI 出题中心", 18, 9, 242, 36, 18, true);
+        LabelAt(top, "题型", 314, 10, 50, 31, 14, true, Muted);
+        kind = Pick(top, 366, 11, 120, ["单选题", "主观题"]);
         Btn(top, "接口设置", 778, 10, 110, 33, Configure, false, RightTop);
         LabelAt(top, "知识点", 18, 54, 65, 30, 14, true, Muted);
         topic = Input(top, 85, 56, 218, "例如 C# 继承与多态");
@@ -34,7 +36,7 @@ internal sealed class AiGeneratorForm : StudyPage
         generate = Btn(top, "生成候选题", 626, 56, 155, 40, () => _ = Generate(), true, RightTop);
         stop = Btn(top, "取消", 789, 56, 98, 40, () => pending?.Cancel(), false, RightTop);
         Btn(top, "导入 JSON", 626, 106, 126, 35, LoadFile, false, RightTop);
-        Btn(top, "离线样例", 761, 106, 126, 35, () => LoadLocal(Database.Resource("Assets.candidates.json"), "本地样例，未调用 AI"), false, RightTop);
+        Btn(top, "离线样例", 761, 106, 126, 35, () => LoadLocal(kind.SelectedIndex == 1 ? EssayExample : Database.Resource("Assets.candidates.json"), "本地样例，未调用 AI"), false, RightTop);
         Btn(top, "使用本地题库", 626, 149, 261, 35, () => Shell.Go(1), false, RightTop);
 
         var main = Card(this, 24, 243, 908, 345, All);
@@ -58,6 +60,11 @@ internal sealed class AiGeneratorForm : StudyPage
         save = Btn(main, "确认入库", 707, 284, 178, 39, Save, false, End);
         Hint(); RefreshTable();
     }
+    private const string EssayExample = """
+        [{"subjective":true,"title":"请说明 SQL 中 GROUP BY 和 ORDER BY 的区别，并写出按成绩升序排列的示例。","knowledgePoint":"SQLite","difficulty":2,
+        "correctAnswer":"GROUP BY 用于按列分组，ORDER BY 用于排序。示例：SELECT * FROM Students ORDER BY Score ASC。",
+        "explanation":"正确解释分组 3 分，解释排序 3 分，给出能按成绩升序排列的 SQL 示例 4 分。"}]
+        """;
     internal void FillMaterial(string knowledge, string material)
     {
         topic.Text = knowledge; notes.Text = material;
@@ -68,7 +75,7 @@ internal sealed class AiGeneratorForm : StudyPage
         generate.Enabled = config.Ready && pending == null;
         stop.Enabled = pending != null;
         CountSelected();
-        Status(config.Ready ? "请核对题目的答案和解析。可逐题勾选，也可点击全选，然后确认入库。" : "未配置 AI 服务。请打开接口设置，或用离线样例、JSON 文件练习审核。");
+        Status(config.Ready ? "请核对题目的答案和解析。可逐题勾选，也可点击全选，再按账号权限入库或提交审核。" : "未配置 AI 服务。请打开接口设置，或用离线样例、JSON 文件练习审核。");
     }
     private void Status(string text, bool error = false)
     {
@@ -140,7 +147,7 @@ internal sealed class AiGeneratorForm : StudyPage
         var api = new AiQuestionService(config);
         try
         {
-            var result = await api.GenerateAsync(topic.Text.Trim(), notes.Text, (int)count.Value, difficulty.SelectedIndex + 1, cts.Token);
+            var result = await api.GenerateAsync(topic.Text.Trim(), notes.Text, (int)count.Value, difficulty.SelectedIndex + 1, cts.Token, kind.SelectedIndex == 1);
             if (!IsDisposed && !cts.IsCancellationRequested) Replace(result, "来自 AI，入库前请人工核对");
         }
         catch (Exception e)
@@ -183,14 +190,14 @@ internal sealed class AiGeneratorForm : StudyPage
     private void Detail()
     {
         if (preview == null) return;
-        if (Index < 0 || Index >= rows.Count) { preview.Text = "请先生成或导入题目。\r\n\r\n选中一行即可核对四个选项、答案、解析和知识点。"; return; }
+        if (Index < 0 || Index >= rows.Count) { preview.Text = "请先生成或导入题目。\r\n\r\n选中一行即可核对题面、参考答案和知识点。"; return; }
         var d = rows[Index]; var q = d.Question;
         string issue = QuestionService.Error(q);
         preview.Text = $"第 {Index + 1} 题    {q.KnowledgePoint} / {Difficulties[q.Difficulty - 1]}\r\n{(issue == "" ? d.Warning : issue)}\r\n{Explain(q)}";
     }
     private void CountSelected()
     {
-        save.Text = $"确认入库（{selected.Count}）";
+        save.Text = (App.Admin ? "确认入库" : "提交申请") + $"（{selected.Count}）";
         save.Enabled = pending == null && selected.Count > 0;
         selectAll.Text = selectableCount > 0 && selected.Count == selectableCount ? "取消全选" : "全选";
         selectAll.Enabled = pending == null && selectableCount > 0;
@@ -209,7 +216,7 @@ internal sealed class AiGeneratorForm : StudyPage
         CountSelected();
         int skipped = rows.Count - selectableCount;
         Status(!select ? "已取消所有勾选。" : skipped == 0
-            ? $"已勾选全部 {selected.Count} 道题，请核对后确认入库。"
+            ? $"已勾选全部 {selected.Count} 道题，请核对后提交。"
             : $"已勾选 {selected.Count} 道题，另有 {skipped} 道校验未通过，请编辑后勾选。");
     }
     private void Toggle(int i)
@@ -233,6 +240,16 @@ internal sealed class AiGeneratorForm : StudyPage
     {
         if (pending != null || selected.Count == 0) return;
         var items = selected.Order().Select(i => rows[i].Question).ToList();
+        if (!App.Admin)
+        {
+            if (!Confirm($"将 {items.Count} 道题提交给管理员审批吗？审核通过后才会加入共享题库。")) return;
+            int count = App.Reviews.Apply(items);
+            Shell.UpdatePending();
+            foreach (int i in selected.OrderDescending()) rows.RemoveAt(i);
+            selected.Clear(); RefreshTable();
+            Status($"已提交 {count} 道题，可在“申请与成绩”查看进度。");
+            return;
+        }
         var warn = items.Count(q => q.Explanation.Length < 5);
         if (!Confirm($"已核对所选 {items.Count} 题的题面与答案，确认写入题库吗？" + (warn > 0 ? $"\n其中 {warn} 题缺少详细解析。" : ""))) return;
         int n = App.Bank.Import(items);
